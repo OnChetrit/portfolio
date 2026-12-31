@@ -1871,16 +1871,16 @@ footer[id] {
   [data-reveal="heading"][data-reveal-state="pending"]:not(:focus-within) {
   transform: translateY(35px);
 }
-/* Mask the child, not the observed element: clipping the observer target to
-   zero area prevents IntersectionObserver from ever revealing it. */
+/* Mask the child, not the observed element. Expand the final mask to allow
+   condensed and skewed typography to overhang its tight line box. */
 .motion-ready [data-reveal="heading"] > h2 {
-  clip-path: inset(0);
+  clip-path: inset(-12% -10%);
   transition: clip-path 0.85s var(--ease-out);
 }
 .motion-ready
   [data-reveal="heading"][data-reveal-state="pending"]:not(:focus-within)
   > h2 {
-  clip-path: inset(0 0 100%);
+  clip-path: inset(0 -10% 100%);
 }
 .motion-ready [data-reveal="card"] {
   transition-duration: 0.85s;

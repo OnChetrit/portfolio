@@ -101,7 +101,7 @@ test("motion enabled: entrance, scroll reveal, parallax and opening menu", async
   await expect(page.locator(".section-head")).toHaveCSS("opacity", "1");
   await expect(page.locator(".section-head h2")).toHaveCSS(
     "clip-path",
-    "inset(0px)",
+    "inset(-12% -10%)",
   );
   await card.scrollIntoViewIfNeeded();
   await expect(card).toHaveAttribute("data-reveal-state", "shown");
