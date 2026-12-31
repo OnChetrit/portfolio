@@ -3,37 +3,102 @@ export const profile = {
   email: "onchetrit@gmail.com",
   linkedin: "https://www.linkedin.com/in/on-chetrit/",
   github: "https://github.com/OnChetrit",
+  cv: import.meta.env.BASE_URL + "On-Chetrit-CV.pdf",
 };
-export const projects = [
+
+export type Project = {
+  name: string;
+  repo: string;
+  label: string;
+  type: "Web" | "Mobile";
+  summary: string;
+  detail: string;
+  stack: string[];
+  color: string;
+  image?: string;
+  live?: string;
+  graphic?: "pantry" | "kitchen" | "vinyl";
+};
+
+export const projects: Project[] = [
   {
     name: "Wayfare",
-    category: "Travel planner",
-    image: "wayfare",
     repo: "Wayfare",
-    live: "https://wayfare-journey.vercel.app/",
-    summary:
-      "I built Wayfare around a map so you can see how far apart your stops are while you plan each day.",
+    label: "Travel planning",
+    type: "Web",
+    summary: "A map-first way to plan a trip.",
+    detail:
+      "A visual itinerary planner that brings destinations, routes and day-by-day plans together in one interface.",
     stack: ["Next.js", "TypeScript", "Supabase", "Google Maps"],
+    color: "#a5e2d0",
+    image: "wayfare.webp",
+    live: "https://wayfare-journey.vercel.app/",
+  },
+  {
+    name: "Pantros",
+    repo: "pantros",
+    label: "Native application",
+    type: "Mobile",
+    summary: "From pantry to shopping list.",
+    detail:
+      "A native grocery and pantry companion with account-based data, cart management and a scheduled local-time reminder design using Supabase Cron and an Edge Function.",
+    stack: ["React Native", "Expo", "TypeScript", "Supabase"],
+    color: "#ffb98b",
+    graphic: "pantry",
   },
   {
     name: "Snippet Studio",
-    category: "Developer tools",
-    image: "snippet-studio",
     repo: "snippet-generator",
+    label: "Developer tools",
+    type: "Web",
+    summary: "See your code come to life.",
+    detail:
+      "An editor and live result side by side, designed to make VS Code snippets easier to author and understand.",
+    stack: ["React", "TypeScript", "Monaco", "Sass"],
+    color: "#bdadff",
+    image: "snippet-studio.webp",
     live: "https://onchetrit.github.io/snippet-generator/",
-    summary:
-      "I wanted to see what a VS Code snippet would produce before saving it. Snippet Studio puts the editor and the live result side by side.",
-    stack: ["React", "TypeScript", "Monaco Editor", "Sass"],
   },
   {
     name: "Looper",
-    category: "Audio mixer",
-    image: "looper",
     repo: "looper",
-    live: "https://onchetrit.github.io/looper/",
-    summary:
-      "I used the Web Audio API to keep loops in sync while you bring tracks in and out of the mix.",
+    label: "Interactive web audio",
+    type: "Web",
+    summary: "A mixer that stays in time.",
+    detail:
+      "A browser-based audio mixer with synchronized loops and interactive track controls built around the Web Audio API.",
     stack: ["React", "Web Audio API", "Canvas API"],
+    color: "#efcb80",
+    image: "looper.webp",
+    live: "https://onchetrit.github.io/looper/",
+  },
+  {
+    name: "VinylBox",
+    repo: "vinylbox",
+    label: "Collection management",
+    type: "Web",
+    summary: "A visual interface for a collection.",
+    detail:
+      "A cover-first browser for a Discogs collection, with animated browsing and collection-management flows.",
+    stack: ["Next.js", "React", "GSAP", "SCSS"],
+    color: "#bcd9a1",
+    graphic: "vinyl",
+  },
+  {
+    name: "Kitchen Roulette",
+    repo: "KitchenRoulette",
+    label: "Native application",
+    type: "Mobile",
+    summary: "Make the next meal easier to decide.",
+    detail:
+      "An Expo application for meal recommendations and a personal meal history, with local persistence.",
+    stack: ["React Native", "Expo", "TypeScript", "SQLite", "TanStack Query"],
+    color: "#f8a3bc",
+    graphic: "kitchen",
   },
 ];
-export const sections = ["Home", "Work", "About", "Side B", "Contact"];
+
+export const sceneProjects = projects
+  .filter((project) => project.image)
+  .slice(0, 3);
+export const asset = (file: string) => import.meta.env.BASE_URL + file;

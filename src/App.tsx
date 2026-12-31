@@ -1,110 +1,587 @@
-import { useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpRight, Copy, Check } from "lucide-react";
-import { profile, sections } from "./content";
-import { SideB } from "./SideB";
-import { Work } from "./Work";
-import { Header } from "./Menu";
-import { RecordArt } from "./RecordArt";
-import { useScrollMotion } from "./motion";
+import { Component, lazy, Suspense, useEffect, useRef, useState } from "react";
+import type { CSSProperties, PointerEvent, ReactNode } from "react";
+import {
+  ArrowDown,
+  ArrowRight,
+  ArrowUpRight,
+  ChevronLeft,
+  ChevronRight,
+  Download,
+  Mail,
+  Menu,
+  X,
+} from "lucide-react";
+import { profile, projects, sceneProjects, asset } from "./content";
+import type { Project } from "./content";
+import type { Motion } from "./Scene";
+
+const Scene = lazy(() => import("./Scene"));
+class SceneBoundary extends Component<
+  { children: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+  render() {
+    return this.state.failed ? null : this.props.children;
+  }
+}
+const year = new Date().getFullYear();
+const num = (i: number) => String(i).padStart(2, "0");
+function useReducedMotion() {
+  const [reduced, setReduced] = useState(
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+  );
+  useEffect(() => {
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const update = () => setReduced(media.matches);
+    media.addEventListener("change", update);
+    return () => media.removeEventListener("change", update);
+  }, []);
+  return reduced;
+}
+
+function Header() {
+  const [menu, setMenu] = useState(false);
+  return (
+    <header className="header">
+      <a className="mark" href="#home" aria-label="On Chetrit home">
+        <span>OC</span>
+        <span className="mark-dot" />{" "}
+      </a>
+      <nav aria-label="Main navigation" className={menu ? "nav open" : "nav"}>
+        <a href="#work" onClick={() => setMenu(false)}>
+          Work <sup>06</sup>
+        </a>
+        <a href="#experience" onClick={() => setMenu(false)}>
+          Experience
+        </a>
+        <a href="#contact" onClick={() => setMenu(false)}>
+          Contact
+        </a>
+      </nav>
+      <a className="cv-link" href={profile.cv} download>
+        Resume <Download size={16} />
+      </a>
+      <button
+        className="menu-button"
+        aria-label={menu ? "Close menu" : "Open menu"}
+        aria-expanded={menu}
+        onClick={() => setMenu(!menu)}
+      >
+        {menu ? <X /> : <Menu />}
+      </button>
+    </header>
+  );
+}
 
 function Hero() {
+  const motion = useRef<Motion>({ x: 0, y: 0, spin: 0 });
+  const stage = useRef<HTMLDivElement>(null);
+  const pointer = useRef({ dragging: false, x: 0 });
+  const [selected, setSelected] = useState(0);
+  const [webgl] = useState(() => {
+    try {
+      const canvas = document.createElement("canvas");
+      const gl = canvas.getContext("webgl2");
+      const supported = !!gl;
+      gl?.getExtension("WEBGL_lose_context")?.loseContext();
+      return supported;
+    } catch {
+      return false;
+    }
+  });
+  const [visible, setVisible] = useState(true);
+  const reduced = useReducedMotion();
+  const [ready, setReady] = useState(false);
+  const project = sceneProjects[selected];
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => setVisible(entry.isIntersecting),
+      { rootMargin: "150px" },
+    );
+    if (stage.current) observer.observe(stage.current);
+    return () => observer.disconnect();
+  }, []);
+
+  function change(by: number) {
+    setSelected((i) => (i + by + sceneProjects.length) % sceneProjects.length);
+  }
+  function move(e: PointerEvent<HTMLDivElement>) {
+    if (reduced || e.pointerType === "touch") return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    motion.current.x = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
+    motion.current.y = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
+    e.currentTarget.style.setProperty("--mx", e.clientX - rect.left + "px");
+    e.currentTarget.style.setProperty("--my", e.clientY - rect.top + "px");
+    if (pointer.current.dragging) {
+      motion.current.spin = Math.max(
+        -0.65,
+        Math.min(
+          0.65,
+          motion.current.spin + (e.clientX - pointer.current.x) * 0.003,
+        ),
+      );
+      pointer.current.x = e.clientX;
+    }
+  }
+  const fallback = (
+    <div className="fallback-device" aria-hidden="true">
+      <img src={asset(project.image!)} alt="" />
+      <i />
+      <b />
+    </div>
+  );
   return (
-    <section id="home" tabIndex={-1}>
+    <section className="hero" id="home" aria-label="Introduction">
       <Header />
-      <div className="hero">
-        <div className="intro">
-          <p className="label">{profile.role}</p>
-          <h1>
-            On <em>Chetrit.</em>
-          </h1>
-          <p className="summary">
-            I build React and TypeScript experiences for eCommerce and payments,
-            with a focus on usability, performance, and clean, maintainable code.
-          </p>
-          <div className="heroLinks">
-            <a className="button" href="#work" aria-label="Scroll to explore">
-              Explore my work <ArrowDown size={19} />
-            </a>
-            <a href="#side-b">
-              Side B <ArrowDown size={18} />
-            </a>
+      <div className="hero-inner">
+        <div className="hero-meta">
+          <span className="index">01 / INTRO</span>
+          <span>BASED IN TEL AVIV · ISRAEL</span>
+          <span className="status">
+            <i /> SOFTWARE DEVELOPER
+          </span>
+        </div>
+        <div className="hero-main">
+          <div className="hero-type">
+            <div className="hero-kicker">
+              <span className="signal" /> FRONTEND / FULLSTACK
+            </div>
+            <h1>
+              <span>ON</span>
+              <span>
+                CHETRIT<span className="period">.</span>
+              </span>
+            </h1>
+            <div className="hero-desc">
+              <p>
+                I build digital experiences where thoughtful design meets
+                engineering. React, TypeScript, eCommerce and payments.
+              </p>
+              <a className="action" href="#work">
+                Explore my work <ArrowDown size={20} />
+              </a>
+            </div>
+          </div>
+          <div
+            className="stage"
+            ref={stage}
+            onPointerMove={move}
+            onPointerDown={(e) => {
+              if (
+                e.pointerType === "mouse" &&
+                (e.target as HTMLElement).closest(".scene-area")
+              ) {
+                pointer.current = { dragging: true, x: e.clientX };
+              }
+            }}
+            onPointerUp={() => {
+              pointer.current.dragging = false;
+            }}
+            onPointerLeave={() => {
+              motion.current.x = 0;
+              motion.current.y = 0;
+              motion.current.spin = 0;
+              pointer.current.dragging = false;
+            }}
+            style={{ "--project-accent": project.color } as CSSProperties}
+          >
+            <div className="stage-lines" aria-hidden="true" />
+            <div className="stage-top">
+              <span>
+                <i /> INTERACTIVE SHOWCASE
+              </span>
+              <span>WEBGL / R3F</span>
+            </div>
+            <div className="scene-area">
+              <div className="stage-crosshair" aria-hidden="true">
+                +
+              </div>
+              <div
+                className={
+                  "scene-fallback" + (ready && webgl ? " scene-loaded" : "")
+                }
+              >
+                {fallback}
+              </div>
+              {webgl && (
+                <SceneBoundary>
+                  <Suspense fallback={null}>
+                    <Scene
+                      motion={motion}
+                      project={project}
+                      reduced={reduced}
+                      visible={visible}
+                      onReady={setReady}
+                    />
+                  </Suspense>
+                </SceneBoundary>
+              )}
+              <span className="stage-note">
+                {reduced ? "SELECT A PROJECT" : "MOVE / DRAG TO EXPLORE"}
+              </span>
+            </div>
+            <div className="stage-controls">
+              <div className="stage-project">
+                <span>
+                  {num(selected + 1)} / {num(sceneProjects.length)}
+                </span>
+                <strong>{project.name}</strong>
+              </div>
+              <div className="stage-arrows">
+                <button
+                  onClick={() => change(-1)}
+                  aria-label="Previous featured project"
+                >
+                  <ChevronLeft />
+                </button>
+                <button
+                  onClick={() => change(1)}
+                  aria-label="Next featured project"
+                >
+                  <ChevronRight />
+                </button>
+                <a
+                  aria-label={"View " + project.name + " project"}
+                  href={"#project-" + project.repo.toLowerCase()}
+                >
+                  <ArrowUpRight />
+                </a>
+              </div>
+            </div>
+            <div className="stage-progress" aria-hidden="true">
+              {sceneProjects.map((p, i) => (
+                <span key={p.repo} className={i === selected ? "active" : ""} />
+              ))}
+            </div>
           </div>
         </div>
-        <RecordArt />
+        <div className="hero-bottom">
+          <span>
+            CREATIVE DEVELOPMENT <b>✳</b> PRODUCTS & EXPERIENCES
+          </span>
+          <a href="#work">
+            SCROLL TO DISCOVER <ArrowDown size={14} />
+          </a>
+          <span>PORTFOLIO / {year}</span>
+        </div>
       </div>
     </section>
   );
 }
-const year = new Date().getFullYear();
-function Footer() {
-  const [status, setStatus] = useState("");
-  async function copy() {
-    try {
-      await navigator.clipboard.writeText(profile.email);
-      setStatus("Copied!");
-    } catch {
-      setStatus(profile.email);
-    }
+
+function ProjectGraphic({ project }: { project: Project }) {
+  if (project.image)
+    return (
+      <div className="project-screen">
+        <img
+          loading="lazy"
+          src={asset(project.image)}
+          alt={project.name + " interface"}
+        />
+      </div>
+    );
+  const pantry = project.graphic === "pantry",
+    vinyl = project.graphic === "vinyl";
+  return (
+    <div
+      className={
+        "project-art " +
+        (pantry ? "pantry-art" : vinyl ? "vinyl-art" : "kitchen-art")
+      }
+      aria-label={project.name + " illustrated product overview"}
+    >
+      <div className="art-title">
+        {pantry ? "PANTRY" : vinyl ? "COVER" : "DECIDE"}
+        <br />
+        <i>{pantry ? "TO CART" : vinyl ? "TO COVER" : "WHAT'S NEXT"}</i>
+      </div>
+      <div className="mini-phone">
+        <div className="phone-top">
+          <span>9:41</span>
+          <i />
+          <span>•••</span>
+        </div>
+        <div className="phone-body">
+          {pantry && (
+            <img
+              className="pantros-icon"
+              src={asset("pantros-icon.webp")}
+              alt="Pantros app icon"
+            />
+          )}
+          <small>
+            {pantry
+              ? "PANTRY OVERVIEW"
+              : vinyl
+                ? "COLLECTION VIEW"
+                : "MEAL IDEAS"}
+          </small>
+          <strong>
+            {pantry
+              ? "Your kitchen"
+              : vinyl
+                ? "Explore collection"
+                : "Dinner, sorted."}
+          </strong>
+          <div className="phone-visual">
+            {pantry || vinyl ? (
+              <>
+                <i />
+                <i />
+                <i />
+                {pantry && <i />}
+              </>
+            ) : (
+              <div className="food-disc">
+                <i />
+                <i />
+                <i />
+                <i />
+              </div>
+            )}
+          </div>
+          <div className="phone-row">
+            <span>
+              {pantry ? "Groceries" : vinyl ? "Collection" : "Explore meals"}
+            </span>
+            <b>↗</b>
+          </div>
+          <div className="phone-row">
+            <span>
+              {pantry
+                ? "Shopping list"
+                : vinyl
+                  ? "Search & filter"
+                  : "Meal history"}
+            </span>
+            <b>↗</b>
+          </div>
+        </div>
+        <div className="phone-bar" />
+      </div>
+      <span className="art-caption">PRODUCT CONCEPT ILLUSTRATION</span>
+    </div>
+  );
+}
+function ProjectCard({ project, index }: { project: Project; index: number }) {
+  function move(e: PointerEvent<HTMLDivElement>) {
+    if (e.pointerType === "touch") return;
+    const r = e.currentTarget.getBoundingClientRect();
+    e.currentTarget.style.setProperty(
+      "--px",
+      ((e.clientX - r.left) / r.width) * 100 + "%",
+    );
+    e.currentTarget.style.setProperty(
+      "--py",
+      ((e.clientY - r.top) / r.height) * 100 + "%",
+    );
   }
   return (
-    <footer id="contact" tabIndex={-1}>
-      <div className="panel">
-        <div className="invitation">
-          <a href={"mailto:" + profile.email}>
-            {profile.email} <ArrowUpRight size={17} />
-          </a>
-          <button
-            className="copy"
-            aria-label="Copy email address"
-            onClick={copy}
-          >
-            {status === "Copied!" ? <Check size={17} /> : <Copy size={17} />}
-          </button>
-          <span role="status">{status}</span>
-          <h2>
-            What should we
-            <br />
-            <em>build next?</em>
-          </h2>
-        </div>
-        <div className="columns">
-          <nav aria-label="Footer">
-            <small>Explore</small>
-            {sections.slice(0, -1).map((label) => (
-              <a key={label} href={"#" + label.toLowerCase().replace(" ", "-")}>
-                {label}
-              </a>
-            ))}
-          </nav>
-          <nav aria-label="Connect">
-            <small>Connect</small>
-            <a href={profile.github}>GitHub</a>
-            <a href={profile.linkedin}>LinkedIn</a>
-            <a href={import.meta.env.BASE_URL + "On-Chetrit-CV.pdf"} download>Download CV</a>
-            <a href={"mailto:" + profile.email}>Email</a>
-          </nav>
-        </div>
-        <div className="ribbon" aria-hidden="true">
-          {Array.from({ length: 4 }, (_, i) => (
-            <span key={i}>React ✳ TypeScript ✳ CSS ✳ Next.js ✳ GSAP ✳ </span>
-          ))}
-        </div>
-
-        <a className="button" href={"mailto:" + profile.email}>
-          Start a conversation <ArrowUpRight size={18} />
+    <article
+      className="project"
+      id={"project-" + project.repo.toLowerCase()}
+      style={{ "--accent": project.color } as CSSProperties}
+    >
+      <div className="project-visual" onPointerMove={move}>
+        <span className="project-number">/{num(index + 1)}</span>
+        <span className="project-kind">
+          {project.type.toUpperCase()} / {project.label.toUpperCase()}
+        </span>
+        <ProjectGraphic project={project} />
+        <a
+          className="visual-link"
+          href={project.live || profile.github + "/" + project.repo}
+          aria-label={"Open " + project.name}
+        >
+          <ArrowUpRight size={27} />
         </a>
       </div>
-      <div className="credits">
-        © {year} On Chetrit
-        <a href="#home" aria-label="Back to top">
-          Back to top <ArrowUp size={16} />
+      <div className="project-copy">
+        <div>
+          <span className="project-label">{project.label}</span>
+          <h3>{project.name}</h3>
+        </div>
+        <p className="project-summary">{project.summary}</p>
+        <p>{project.detail}</p>
+        <div className="tags">
+          {project.stack.map((s) => (
+            <span key={s}>{s}</span>
+          ))}
+        </div>
+        <div className="project-links">
+          {project.live && (
+            <a className="solid-link" href={project.live}>
+              Live demo <ArrowUpRight size={16} />
+            </a>
+          )}
+          <a className="source-link" href={profile.github + "/" + project.repo}>
+            {" "}
+            Source code <ArrowUpRight size={15} />
+          </a>
+        </div>
+      </div>
+    </article>
+  );
+}
+function Work() {
+  const [filter, setFilter] = useState<"All" | "Web" | "Mobile">("All");
+  const filtered = projects.filter(
+    (p) => filter === "All" || p.type === filter,
+  );
+  useEffect(() => {
+    function handler() {
+      if (location.hash.startsWith("#project-")) setFilter("All");
+    }
+    window.addEventListener("hashchange", handler);
+    return () => window.removeEventListener("hashchange", handler);
+  }, []);
+  return (
+    <section className="work content" id="work">
+      <div className="section-top">
+        <span className="index">02 / SELECTED WORK</span>
+        <span>PROJECT INDEX / {num(projects.length)}</span>
+      </div>
+      <div className="section-head">
+        <h2>
+          BUILT TO
+          <br />
+          <em>BE USED.</em>
+        </h2>
+        <p>
+          A selection of web and mobile applications, from real-time
+          interactions to developer tools and everyday products.
+        </p>
+      </div>
+      <div className="work-toolbar">
+        <span>
+          SELECT A PROJECT <ArrowDown size={14} />
+        </span>
+        <div role="group" aria-label="Filter projects">
+          {(["All", "Web", "Mobile"] as const).map((f) => (
+            <button
+              key={f}
+              aria-pressed={filter === f}
+              onClick={() => setFilter(f)}
+            >
+              {f}{" "}
+              <span>
+                {num(
+                  f === "All"
+                    ? projects.length
+                    : projects.filter((p) => p.type === f).length,
+                )}
+              </span>
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="projects">
+        {filtered.map((p) => (
+          <ProjectCard project={p} index={projects.indexOf(p)} key={p.repo} />
+        ))}
+      </div>
+    </section>
+  );
+}
+function Experience() {
+  return (
+    <section className="experience content" id="experience">
+      <div className="section-top">
+        <span className="index">03 / EXPERIENCE</span>
+        <span>ENGINEERING / PRODUCT</span>
+      </div>
+      <div className="experience-inner">
+        <h2>
+          DESIGN
+          <br />
+          MEETS
+          <br />
+          <em>LOGIC.</em>
+        </h2>
+        <div className="career">
+          <p className="experience-intro">
+            Frontend engineering with a product mindset. My experience spans
+            eCommerce, payments and modern React applications.
+          </p>
+          <div className="career-row">
+            <span>2024 — PRESENT</span>
+            <div>
+              <h3>10bis / Just Eat Takeaway</h3>
+              <p>
+                React & TypeScript, payments and funding flows, design systems
+                and customer-facing interfaces.
+              </p>
+            </div>
+          </div>
+          <div className="career-row">
+            <span>2022 — 2024</span>
+            <div>
+              <h3>Code Oasis</h3>
+              <p>
+                React, Next.js and Magento PWA Studio, GraphQL integrations and
+                performance-oriented eCommerce interfaces.
+              </p>
+            </div>
+          </div>
+          <a className="action dark-action" href={profile.cv} download>
+            Download my CV <Download size={19} />
+          </a>
+        </div>
+      </div>
+    </section>
+  );
+}
+function Footer() {
+  return (
+    <footer id="contact" className="content footer">
+      <div className="section-top">
+        <span className="index">04 / CONTACT</span>
+        <a href="#home">BACK TO TOP ↑</a>
+      </div>
+      <div className="contact-title">
+        <h2>
+          LET'S
+          <br />
+          <em>BUILD.</em>
+        </h2>
+        <a
+          href={"mailto:" + profile.email}
+          className="contact-arrow"
+          aria-label="Email On Chetrit"
+        >
+          <ArrowUpRight />
+        </a>
+      </div>
+      <div className="contact-links">
+        <a href={"mailto:" + profile.email}>
+          <Mail size={20} />
+          {profile.email}
+        </a>
+        <a href={profile.github}>
+          GitHub <ArrowUpRight size={15} />
+        </a>
+        <a href={profile.linkedin}>
+          LinkedIn <ArrowUpRight size={15} />
+        </a>
+        <a href={profile.cv} download>
+          Resume <Download size={18} />
+        </a>
+      </div>
+      <div className="footer-small">
+        <span>© {year} ON CHETRIT</span>
+        <span>MADE WITH REACT / TYPESCRIPT / R3F</span>
+        <a href="#home">
+          RETURN TO START <ArrowRight size={14} />
         </a>
       </div>
     </footer>
   );
 }
-function App() {
-  useScrollMotion();
+export default function App() {
   return (
     <>
       <a className="skip" href="#work">
@@ -113,24 +590,9 @@ function App() {
       <main>
         <Hero />
         <Work />
-        <section id="about" tabIndex={-1}>
-          <p className="label">02 / About me</p>
-          <h2>
-            My favorite part?
-            <br />
-            <em>The tiny details.</em>
-          </h2>
-          <p className="bio">
-            A map that keeps your route in view. A code preview that changes
-            with every keystroke. A beat that stays in time when you bring in a
-            new track. Those are the moments I love working on as a software
-            developer.
-          </p>
-        </section>
-        <SideB />
+        <Experience />
       </main>
       <Footer />
     </>
   );
 }
-export default App;

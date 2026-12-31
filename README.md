@@ -1,32 +1,16 @@
-# On Chetrit
+# On Chetrit / Portfolio in motion
 
-A software developer portfolio built with React, TypeScript and Vite. GSAP animates the menu, record artwork, project reveals and footer. Reduced motion skips these effects. The menu supports Escape and restores focus when dismissed.
-
-Side A presents the three projects as record sleeves. Select a cover with the arrow controls, keyboard or a swipe. Activate the center cover for a screenshot. [Cover.tsx](src/Cover.tsx) contains the original SVG artwork.
-
-Side B pairs four interests with small interactions. Guitar notes are synthesized in the browser using the Web Audio API only after a string is activated. The snooker and fishing scenes use SVG and CSS. Edit these scenes and the riddle in [src/SideB.tsx](src/SideB.tsx).
+A work-first React, TypeScript and Vite portfolio. The WebGL showcase uses React Three Fiber and Three.js, with pointer/drag-driven camera-relative object transforms and a keyboard-accessible featured project selector. Reduced motion and WebGL fallback preserve the content. The project index has Web/Mobile filters, real screenshots where available, explicitly labelled product illustrations elsewhere, and direct source links.
 
 ## Development
-
-Use Node.js 24 and npm.
-
-```sh
+Node 24 and npm.
+```
 npm ci
 npm run dev
-```
-
-Edit the project entries, role and contact details in [src/content.ts](src/content.ts). The introduction is in [src/App.tsx](src/App.tsx). The optimized WebP files in public come from On’s earlier portfolios. Fonts are served locally.
-
-## Verification
-
-```sh
 npm run lint
 npm run build
 npm test
 ```
+Tests exercise the production build at /portfolio/. Edit project details in src/content.ts. Three.js device geometry and interaction live in src/Scene.tsx. The resume is the current approved CV in public/On-Chetrit-CV.pdf.
 
-Tests run against the production build using installed Google Chrome locally. GitHub Actions installs Chromium for CI. The suite checks keyboard navigation, responsive layouts, project images and contact links. Use `npm run preview` to inspect the build.
-
-## Hosting
-
-The Vite base is `/portfolio/`, the existing public URL at https://onchetrit.github.io/portfolio/. Build with `npm run build` and publish the contents of `dist/` to the root of the `gh-pages` branch. The source was migrated from `OnChetrit/portfolio-v3`; the earlier site is retained in Git history. The current CV is `public/On-Chetrit-CV.pdf`.
+The public URL remains https://onchetrit.github.io/portfolio/. Build with npm run build and publish the contents of dist/ to the existing gh-pages branch root. Earlier versions are retained in Git history.
