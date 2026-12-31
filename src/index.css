@@ -1475,3 +1475,31 @@ footer[id] {
   border-radius: 7px;
   box-shadow: 0 4px 8px #18230d35;
 }
+/* Keep condensed letterforms readable; CSS 3D also follows the pointer when
+   WebGL is unavailable, without losing the project viewer. */
+.hero h1 {
+  letter-spacing: -0.025em;
+}
+.hero h1 > span:last-child {
+  font-size: 0.68em;
+  letter-spacing: -0.025em;
+}
+.fallback-device {
+  transform: perspective(800px) rotateY(var(--ry, -13deg))
+    rotateX(var(--rx, 7deg)) rotateZ(var(--rz, -3deg));
+  transition: transform 0.14s ease-out;
+}
+@media (max-width: 780px) {
+  .hero h1 {
+    letter-spacing: -0.025em;
+  }
+  .hero h1 > span:last-child {
+    font-size: 0.66em;
+    letter-spacing: -0.025em;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .fallback-device {
+    transform: perspective(800px) rotateY(-9deg) rotateX(3deg) !important;
+  }
+}

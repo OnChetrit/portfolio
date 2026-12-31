@@ -17,12 +17,15 @@ import type { Motion } from "./Scene";
 
 const Scene = lazy(() => import("./Scene"));
 class SceneBoundary extends Component<
-  { children: ReactNode },
+  { children: ReactNode; onError: () => void },
   { failed: boolean }
 > {
   state = { failed: false };
   static getDerivedStateFromError() {
     return { failed: true };
+  }
+  componentDidCatch() {
+    this.props.onError();
   }
   render() {
     return this.state.failed ? null : this.props.children;
@@ -126,6 +129,18 @@ function Hero() {
       );
       pointer.current.x = e.clientX;
     }
+    e.currentTarget.style.setProperty(
+      "--rx",
+      7 - motion.current.y * 11 + "deg",
+    );
+    e.currentTarget.style.setProperty(
+      "--ry",
+      -13 + motion.current.x * 20 + motion.current.spin * 42 + "deg",
+    );
+    e.currentTarget.style.setProperty(
+      "--rz",
+      -3 - motion.current.x * 3 + "deg",
+    );
   }
   const fallback = (
     <div className="fallback-device" aria-hidden="true">
@@ -181,11 +196,13 @@ function Hero() {
             onPointerUp={() => {
               pointer.current.dragging = false;
             }}
-            onPointerLeave={() => {
+            onPointerLeave={(e) => {
               motion.current.x = 0;
               motion.current.y = 0;
               motion.current.spin = 0;
               pointer.current.dragging = false;
+              for (const key of ["--rx", "--ry", "--rz", "--mx", "--my"])
+                e.currentTarget.style.removeProperty(key);
             }}
             style={{ "--project-accent": project.color } as CSSProperties}
           >
@@ -194,7 +211,7 @@ function Hero() {
               <span>
                 <i /> INTERACTIVE SHOWCASE
               </span>
-              <span>WEBGL / R3F</span>
+              <span>{ready && webgl ? "WEBGL / R3F" : "CSS 3D / PREVIEW"}</span>
             </div>
             <div className="scene-area">
               <div className="stage-crosshair" aria-hidden="true">
@@ -208,7 +225,7 @@ function Hero() {
                 {fallback}
               </div>
               {webgl && (
-                <SceneBoundary>
+                <SceneBoundary onError={() => setReady(false)}>
                   <Suspense fallback={null}>
                     <Scene
                       motion={motion}
