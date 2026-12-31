@@ -45,10 +45,10 @@ export const About = ({ setAboutHeight }) => {
     >
       <div className='left'>
         <h3 className='animate'>Hi! I'm On Chetrit</h3>
-        <h1 className='animate'>Front End Developer</h1>
+        <h1 className='animate'>Software Developer</h1>
         <p className='animate'>
-          focused on CSS and its vast ecosystem. Dedicated to designing stunning, responsive web
-          interfaces that excel in both aesthetics and performance.
+          I build React and TypeScript experiences for eCommerce and payments, with a focus on
+          usability, performance, and clean, maintainable code.
         </p>
         <div className='social animate flex align-center'>
           <span>Find me Here </span>
