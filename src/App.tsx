@@ -2,12 +2,13 @@ import { Component, lazy, Suspense, useEffect, useRef, useState } from "react";
 import type { CSSProperties, PointerEvent, ReactNode } from "react";
 import {
   ArrowDown,
-  ArrowRight,
   ArrowUpRight,
   ChevronLeft,
   ChevronRight,
   Download,
-  Mail,
+  Copy,
+  Pause,
+  Play,
   Menu,
   X,
 } from "lucide-react";
@@ -15,6 +16,7 @@ import { profile, projects, sceneProjects, asset } from "./content";
 import type { Project } from "./content";
 import type { Motion } from "./Scene";
 import { usePortfolioMotion } from "./usePortfolioMotion";
+import KineticCanvas from "./KineticCanvas";
 
 const Scene = lazy(() => import("./Scene"));
 class SceneBoundary extends Component<
@@ -182,95 +184,62 @@ function Header() {
   );
 }
 
-function Hero() {
+function Hero({ paused, onPause }: { paused: boolean; onPause: () => void }) {
   const motion = useRef<Motion>({ x: 0, y: 0, spin: 0 });
   const stage = useRef<HTMLDivElement>(null);
-  const pointer = useRef({ dragging: false, x: 0 });
   const [selected, setSelected] = useState(0);
+  const [visible, setVisible] = useState(true);
+  const [ready, setReady] = useState(false);
+  const reduced = useReducedMotion();
+  const still = reduced || paused;
+  const project = sceneProjects[selected];
   const [webgl] = useState(() => {
     try {
-      const canvas = document.createElement("canvas");
-      const gl = canvas.getContext("webgl2");
-      const supported = !!gl;
+      const gl = document.createElement("canvas").getContext("webgl2");
+      const ok = !!gl;
       gl?.getExtension("WEBGL_lose_context")?.loseContext();
-      return supported;
+      return ok;
     } catch {
       return false;
     }
   });
-  const [visible, setVisible] = useState(true);
-  const reduced = useReducedMotion();
-  const [ready, setReady] = useState(false);
-  const project = sceneProjects[selected];
   useEffect(() => {
     const observer = new IntersectionObserver(
       ([entry]) => setVisible(entry.isIntersecting),
-      { rootMargin: "150px" },
+      { rootMargin: "80px" },
     );
     if (stage.current) observer.observe(stage.current);
     return () => observer.disconnect();
   }, []);
-
+  function move(e: PointerEvent<HTMLElement>) {
+    if (still || e.pointerType === "touch") return;
+    const r = e.currentTarget.getBoundingClientRect();
+    motion.current.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+    motion.current.y = ((e.clientY - r.top) / r.height) * 2 - 1;
+  }
   function change(by: number) {
     setSelected((i) => (i + by + sceneProjects.length) % sceneProjects.length);
   }
-  function move(e: PointerEvent<HTMLDivElement>) {
-    if (reduced || e.pointerType === "touch") return;
-    const rect = e.currentTarget.getBoundingClientRect();
-    motion.current.x = ((e.clientX - rect.left) / rect.width - 0.5) * 2;
-    motion.current.y = ((e.clientY - rect.top) / rect.height - 0.5) * 2;
-    e.currentTarget.style.setProperty("--mx", e.clientX - rect.left + "px");
-    e.currentTarget.style.setProperty("--my", e.clientY - rect.top + "px");
-    if (pointer.current.dragging) {
-      motion.current.spin = Math.max(
-        -0.65,
-        Math.min(
-          0.65,
-          motion.current.spin + (e.clientX - pointer.current.x) * 0.003,
-        ),
-      );
-      pointer.current.x = e.clientX;
-    }
-    e.currentTarget.style.setProperty(
-      "--rx",
-      7 - motion.current.y * 11 + "deg",
-    );
-    e.currentTarget.style.setProperty(
-      "--ry",
-      -13 + motion.current.x * 20 + motion.current.spin * 42 + "deg",
-    );
-    e.currentTarget.style.setProperty(
-      "--rz",
-      -3 - motion.current.x * 3 + "deg",
-    );
-  }
-  const fallback = (
-    <div className="fallback-device" aria-hidden="true">
-      <img
-        key={project.repo}
-        className="project-swap"
-        src={asset(project.image!)}
-        alt=""
-      />
-      <i />
-      <b />
-    </div>
-  );
   return (
-    <section className="hero" id="home" aria-label="Introduction">
+    <section
+      className="hero"
+      id="home"
+      aria-label="Introduction"
+      onPointerMove={move}
+      onPointerLeave={() => {
+        motion.current.x = 0;
+        motion.current.y = 0;
+      }}
+    >
       <div className="hero-inner">
         <div className="hero-meta">
-          <span className="index">01 / INTRO</span>
-          <span>BASED IN TEL AVIV · ISRAEL</span>
+          <span>SOFTWARE DEVELOPER</span>
           <span className="status">
-            <i /> SOFTWARE DEVELOPER
+            <i /> TEL AVIV, IL
           </span>
         </div>
         <div className="hero-main">
           <div className="hero-type">
-            <div className="hero-kicker">
-              <span className="signal" /> FRONTEND / FULLSTACK
-            </div>
             <h1>
               <span className="hero-line">
                 <span>ON</span>
@@ -282,83 +251,44 @@ function Hero() {
               </span>
             </h1>
             <div className="hero-desc">
-              <p>
-                I build digital experiences where thoughtful design meets
-                engineering. React, TypeScript, eCommerce and payments.
-              </p>
+              <p>Engineering thoughtful digital experiences.</p>
               <a className="action" href="#work">
-                Explore my work <ArrowDown size={20} />
+                Explore work <ArrowDown size={18} />
               </a>
             </div>
           </div>
           <div
             className="stage"
             ref={stage}
-            onPointerMove={move}
-            onPointerDown={(e) => {
-              if (
-                e.pointerType === "mouse" &&
-                (e.target as HTMLElement).closest(".scene-area")
-              ) {
-                pointer.current = { dragging: true, x: e.clientX };
-              }
-            }}
-            onPointerUp={() => {
-              pointer.current.dragging = false;
-            }}
-            onPointerLeave={(e) => {
-              motion.current.x = 0;
-              motion.current.y = 0;
-              motion.current.spin = 0;
-              pointer.current.dragging = false;
-              for (const key of ["--rx", "--ry", "--rz", "--mx", "--my"])
-                e.currentTarget.style.removeProperty(key);
-            }}
             style={{ "--project-accent": project.color } as CSSProperties}
           >
-            <div className="stage-lines" aria-hidden="true" />
-            <div className="stage-top">
-              <span>
-                <i /> INTERACTIVE SHOWCASE
-              </span>
-              <span>{ready && webgl ? "WEBGL / R3F" : "CSS 3D / PREVIEW"}</span>
-            </div>
-            <div className="scene-area">
-              <div className="stage-crosshair" aria-hidden="true">
-                +
-              </div>
-              <div
-                className={
-                  "scene-fallback" + (ready && webgl ? " scene-loaded" : "")
-                }
-              >
-                {fallback}
-              </div>
+            <div className="scene-area" aria-label="Animated project gallery">
+              <KineticCanvas
+                motion={motion}
+                selected={selected}
+                active={visible}
+                still={still}
+                showScreens={!ready || !webgl}
+              />
               {webgl && (
                 <SceneBoundary onError={() => setReady(false)}>
                   <Suspense fallback={null}>
                     <Scene
                       motion={motion}
-                      project={project}
-                      reduced={reduced}
+                      selected={selected}
+                      reduced={still}
                       visible={visible}
                       onReady={setReady}
                     />
                   </Suspense>
                 </SceneBoundary>
               )}
-              <span className="stage-note">
-                {reduced ? (
-                  "SELECT A PROJECT"
-                ) : (
-                  <>
-                    <span className="pointer-hint">MOVE / DRAG TO EXPLORE</span>
-                    <span className="touch-hint">
-                      USE THE ARROWS TO EXPLORE
-                    </span>
-                  </>
-                )}
-              </span>
+              <div className="scene-label">
+                <span className="orbit-dot" /> LIVE PROJECTS{" "}
+                <span className="canvas-mode">
+                  {ready && webgl ? "3D" : "CANVAS"}
+                </span>
+              </div>
             </div>
             <div className="stage-controls">
               <div className="stage-project">
@@ -398,19 +328,28 @@ function Hero() {
           </div>
         </div>
         <div className="hero-bottom">
-          <span>
-            CREATIVE DEVELOPMENT <b>✳</b> PRODUCTS & EXPERIENCES
-          </span>
           <a href="#work">
-            SCROLL TO DISCOVER <ArrowDown size={14} />
+            SCROLL <ArrowDown size={15} />
           </a>
+          <button
+            className="motion-toggle"
+            aria-label={paused ? "Resume motion" : "Pause motion"}
+            onClick={onPause}
+            disabled={reduced}
+          >
+            {paused ? <Play size={13} /> : <Pause size={13} />}{" "}
+            {reduced
+              ? "REDUCED MOTION"
+              : paused
+                ? "RESUME MOTION"
+                : "PAUSE MOTION"}
+          </button>
           <span>PORTFOLIO / {year}</span>
         </div>
       </div>
     </section>
   );
 }
-
 function ProjectGraphic({ project }: { project: Project }) {
   if (project.image)
     return (
@@ -512,127 +451,92 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
       window.matchMedia("(prefers-reduced-motion: reduce)").matches
     )
       return;
-    const r = e.currentTarget.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width;
-    const y = (e.clientY - r.top) / r.height;
-    e.currentTarget.style.setProperty("--card-ry", `${(x - 0.5) * 16}deg`);
-    e.currentTarget.style.setProperty("--card-rx", `${(0.5 - y) * 12}deg`);
-    e.currentTarget.style.setProperty("--px", x * 100 + "%");
-    e.currentTarget.style.setProperty(
-      "--py",
-      ((e.clientY - r.top) / r.height) * 100 + "%",
-    );
+    const r = e.currentTarget.getBoundingClientRect(),
+      x = (e.clientX - r.left) / r.width,
+      y = (e.clientY - r.top) / r.height;
+    for (const [key, val] of [
+      ["--px", `${x * 100}%`],
+      ["--py", `${y * 100}%`],
+      ["--card-rx", `${(0.5 - y) * 10}deg`],
+      ["--card-ry", `${(x - 0.5) * 14}deg`],
+    ])
+      e.currentTarget.style.setProperty(key, val);
   }
   return (
     <article
       className="project"
-      data-reveal="card"
       id={"project-" + project.repo.toLowerCase()}
+      data-reveal="card"
       style={{ "--accent": project.color } as CSSProperties}
     >
       <div
         className="project-visual"
         onPointerMove={move}
         onPointerLeave={(e) => {
-          for (const key of ["--card-ry", "--card-rx", "--px", "--py"])
-            e.currentTarget.style.removeProperty(key);
+          for (const k of ["--px", "--py", "--card-rx", "--card-ry"])
+            e.currentTarget.style.removeProperty(k);
         }}
       >
-        <span className="project-number">/{num(index + 1)}</span>
-        <span className="project-kind">
-          {project.type.toUpperCase()} / {project.label.toUpperCase()}
-        </span>
+        <div className="project-orbit" aria-hidden="true" />
+        <span className="project-number">{num(index + 1)}.</span>
+        <span className="project-kind">{project.type.toUpperCase()}</span>
         <ProjectGraphic project={project} />
         <a
-          className="visual-link"
           href={project.live || profile.github + "/" + project.repo}
+          className="visual-link"
           aria-label={"Open " + project.name}
         >
-          <ArrowUpRight size={27} />
+          <ArrowUpRight size={28} />
         </a>
       </div>
       <div className="project-copy">
-        <div>
-          <span className="project-label">{project.label}</span>
+        <div className="project-title-row">
           <h3>{project.name}</h3>
+          <span>{project.label}</span>
         </div>
         <p className="project-summary">{project.summary}</p>
-        <p>{project.detail}</p>
-        <div className="tags">
-          {project.stack.map((s) => (
-            <span key={s}>{s}</span>
-          ))}
-        </div>
-        <div className="project-links">
-          {project.live && (
-            <a className="solid-link" href={project.live}>
-              Live demo <ArrowUpRight size={16} />
+        <div className="project-details">
+          <span className="tech-list">{project.stack.join(" / ")}</span>
+          <div className="project-links">
+            {project.live && (
+              <a className="solid-link" href={project.live}>
+                Live demo <ArrowUpRight size={14} />
+              </a>
+            )}
+            <a
+              className="source-link"
+              href={profile.github + "/" + project.repo}
+            >
+              Source code <ArrowUpRight size={14} />
             </a>
-          )}
-          <a className="source-link" href={profile.github + "/" + project.repo}>
-            {" "}
-            Source code <ArrowUpRight size={15} />
-          </a>
+          </div>
         </div>
       </div>
     </article>
   );
 }
 function Work() {
-  const [filter, setFilter] = useState<"All" | "Web" | "Mobile">("All");
-  const filtered = projects.filter(
-    (p) => filter === "All" || p.type === filter,
-  );
-  useEffect(() => {
-    function handler() {
-      if (location.hash.startsWith("#project-")) setFilter("All");
-    }
-    window.addEventListener("hashchange", handler);
-    return () => window.removeEventListener("hashchange", handler);
-  }, []);
   return (
     <section className="work content" id="work">
       <div className="section-top" data-reveal="line">
-        <span className="index">02 / SELECTED WORK</span>
-        <span>PROJECT INDEX / {num(projects.length)}</span>
+        <span className="index">01 / WORK</span>
+        <span>{num(projects.length)} PROJECTS</span>
       </div>
       <div className="section-head" data-reveal="heading">
         <h2>
-          BUILT TO
+          Selected
           <br />
-          <em>BE USED.</em>
+          <em>work.</em>
         </h2>
         <p>
-          A selection of web and mobile applications, from real-time
-          interactions to developer tools and everyday products.
+          Web & mobile.
+          <br />
+          Made to be used.
         </p>
       </div>
-      <div className="work-toolbar" data-reveal="line">
-        <span>
-          SELECT A PROJECT <ArrowDown size={14} />
-        </span>
-        <div role="group" aria-label="Filter projects">
-          {(["All", "Web", "Mobile"] as const).map((f) => (
-            <button
-              key={f}
-              aria-pressed={filter === f}
-              onClick={() => setFilter(f)}
-            >
-              {f}{" "}
-              <span>
-                {num(
-                  f === "All"
-                    ? projects.length
-                    : projects.filter((p) => p.type === f).length,
-                )}
-              </span>
-            </button>
-          ))}
-        </div>
-      </div>
       <div className="projects">
-        {filtered.map((p) => (
-          <ProjectCard project={p} index={projects.indexOf(p)} key={p.repo} />
+        {projects.map((p, i) => (
+          <ProjectCard key={p.repo} project={p} index={i} />
         ))}
       </div>
     </section>
@@ -642,98 +546,136 @@ function Experience() {
   return (
     <section className="experience content" id="experience">
       <div className="section-top" data-reveal="line">
-        <span className="index">03 / EXPERIENCE</span>
-        <span>ENGINEERING / PRODUCT</span>
+        <span className="index">02 / EXPERIENCE</span>
+        <span>2022 — NOW</span>
       </div>
       <div className="experience-inner">
         <h2 data-reveal="heading">
-          DESIGN
+          Design
           <br />
-          MEETS
-          <br />
-          <em>LOGIC.</em>
+          meets <em>code.</em>
         </h2>
         <div className="career">
           <p className="experience-intro" data-reveal="line">
-            Frontend engineering with a product mindset. My experience spans
-            eCommerce, payments and modern React applications.
+            Frontend, eCommerce & payments.
           </p>
           <div className="career-row" data-reveal="line">
-            <span>2024 — PRESENT</span>
+            <span>2024 — NOW</span>
             <div>
               <h3>10bis / Just Eat Takeaway</h3>
-              <p>
-                React & TypeScript, payments and funding flows, design systems
-                and customer-facing interfaces.
-              </p>
+              <p>React, TypeScript, payments & design systems.</p>
             </div>
           </div>
           <div className="career-row" data-reveal="line">
             <span>2022 — 2024</span>
             <div>
               <h3>Code Oasis</h3>
-              <p>
-                React, Next.js and Magento PWA Studio, GraphQL integrations and
-                performance-oriented eCommerce interfaces.
-              </p>
+              <p>Next.js, Magento PWA & GraphQL.</p>
             </div>
           </div>
           <a className="action dark-action" href={profile.cv} download>
-            Download my CV <Download size={19} />
+            Download my CV <Download size={18} />
           </a>
         </div>
       </div>
     </section>
   );
 }
-function Footer() {
+function Footer({ paused }: { paused: boolean }) {
+  const motion = useRef<Motion>({ x: 0, y: 0, spin: 0 });
+  const node = useRef<HTMLElement>(null);
+  const [active, setActive] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const reduced = useReducedMotion();
+  useEffect(() => {
+    const observer = new IntersectionObserver(([entry]) =>
+      setActive(entry.isIntersecting),
+    );
+    if (node.current) observer.observe(node.current);
+    return () => observer.disconnect();
+  }, []);
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(profile.email);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
+  }
   return (
-    <footer id="contact" className="content footer">
+    <footer
+      ref={node}
+      className="content footer"
+      id="contact"
+      onPointerMove={(e) => {
+        if (paused || reduced || e.pointerType === "touch") return;
+        const r = e.currentTarget.getBoundingClientRect();
+        motion.current.x = ((e.clientX - r.left) / r.width) * 2 - 1;
+        motion.current.y = ((e.clientY - r.top) / r.height) * 2 - 1;
+      }}
+      onPointerLeave={() => {
+        motion.current.x = 0;
+        motion.current.y = 0;
+      }}
+    >
+      <div className="footer-field">
+        <KineticCanvas
+          motion={motion}
+          active={active}
+          still={paused || reduced}
+          showScreens={false}
+          variant="footer"
+        />
+      </div>
       <div className="section-top" data-reveal="line">
-        <span className="index">04 / CONTACT</span>
+        <span className="index">03 / CONTACT</span>
         <a href="#home">BACK TO TOP ↑</a>
       </div>
-      <div className="contact-title" data-reveal="heading">
-        <h2>
-          LET'S
-          <br />
-          <em>BUILD.</em>
-        </h2>
+      <div className="footer-main" data-reveal="card">
+        <div>
+          <span className="footer-kicker">
+            <i /> OPEN TO WHAT'S NEXT
+          </span>
+          <h2>
+            Let’s
+            <br />
+            <em>connect.</em>
+          </h2>
+        </div>
         <a
-          href={"mailto:" + profile.email}
           className="contact-arrow"
+          href={"mailto:" + profile.email}
           aria-label="Email On Chetrit"
         >
           <ArrowUpRight />
+          <span>GET IN TOUCH</span>
         </a>
       </div>
-      <div className="contact-links" data-reveal="line">
-        <a href={"mailto:" + profile.email}>
-          <Mail size={20} />
-          {profile.email}
-        </a>
-        <a href={profile.github}>
-          GitHub <ArrowUpRight size={15} />
-        </a>
-        <a href={profile.linkedin}>
-          LinkedIn <ArrowUpRight size={15} />
-        </a>
-        <a href={profile.cv} download>
-          Resume <Download size={18} />
-        </a>
+      <div className="footer-email">
+        <a href={"mailto:" + profile.email}>{profile.email}</a>
+        <button aria-label="Copy email address" onClick={copy}>
+          <Copy size={16} />
+          {copied ? "Copied" : "Copy"}
+        </button>
       </div>
       <div className="footer-small">
         <span>© {year} ON CHETRIT</span>
-        <span>MADE WITH REACT / TYPESCRIPT / R3F</span>
-        <a href="#home">
-          RETURN TO START <ArrowRight size={14} />
-        </a>
+        <div className="footer-links">
+          <a href={profile.github}>GitHub ↗</a>
+          <a href={profile.linkedin}>LinkedIn ↗</a>
+          <a href={profile.cv} download>
+            Resume <Download size={15} />
+          </a>
+        </div>
+        <span>DESIGNED & BUILT IN TEL AVIV</span>
       </div>
     </footer>
   );
 }
 export default function App() {
-  usePortfolioMotion();
+  const [paused, setPaused] = useState(false);
+  usePortfolioMotion(paused);
   return (
     <>
       <a className="skip" href="#work">
@@ -741,21 +683,11 @@ export default function App() {
       </a>
       <Header />
       <main>
-        <Hero />
-        <div className="motion-band" aria-hidden="true">
-          <div className="motion-band-track">
-            {Array.from({ length: 3 }, (_, i) => (
-              <span key={i}>
-                SELECTED WORK <b>✳</b> ENGINEERED TO MOVE <b>✳</b> REACT /
-                TYPESCRIPT <b>✳</b>{" "}
-              </span>
-            ))}
-          </div>
-        </div>
+        <Hero paused={paused} onPause={() => setPaused((p) => !p)} />
         <Work />
         <Experience />
       </main>
-      <Footer />
+      <Footer paused={paused} />
     </>
   );
 }

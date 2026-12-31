@@ -1,112 +1,114 @@
-import { useEffect } from "react";
+import { useEffect, useRef } from "react";
 
-/** Lightweight, native scroll choreography. Content remains readable without JS motion. */
-export function usePortfolioMotion() {
+/** Ease toward scroll targets on animation frames; never hijack native scrolling. */
+export function usePortfolioMotion(paused: boolean) {
+  const initialHash = useRef(false);
   useEffect(() => {
-    const root = document.documentElement;
-    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
-    let frame = 0;
-    let observer: IntersectionObserver | undefined;
-    let mutation: MutationObserver | undefined;
-    let observed = new Set<HTMLElement>();
+    const root = document.documentElement,
+      media = window.matchMedia("(prefers-reduced-motion: reduce)");
     const sections = Array.from(
       document.querySelectorAll<HTMLElement>(
-        "#home, #work, #experience, #contact",
+        "#home,#work,#experience,#contact",
       ),
     );
-    const progress = document.querySelector<HTMLElement>(".page-progress-fill");
-    const sectionLabel =
-      document.querySelector<HTMLElement>(".header-location");
-    const hero = document.querySelector<HTMLElement>(".hero");
-    const band = document.querySelector<HTMLElement>(".motion-band");
+    const visuals = Array.from(
+      document.querySelectorAll<HTMLElement>(".project-visual"),
+    );
+    const hero = document.querySelector<HTMLElement>(".hero"),
+      progress = document.querySelector<HTMLElement>(".page-progress-fill"),
+      label = document.querySelector<HTMLElement>(".header-location");
     const labels = [
-      "01 / INTRO",
-      "02 / WORK",
-      "03 / EXPERIENCE",
-      "04 / CONTACT",
+      "00 / INTRO",
+      "01 / WORK",
+      "02 / EXPERIENCE",
+      "03 / CONTACT",
     ];
-    let active = -1;
-    function render() {
+    const current = visuals.map(() => 0),
+      targets = visuals.map(() => 0);
+    let heroCurrent = 0,
+      heroTarget = 0,
+      frame = 0,
+      last = 0,
+      active = -1,
+      dirty = true;
+    let observer: IntersectionObserver | undefined;
+    function isStill() {
+      return paused || media.matches;
+    }
+    function render(now: number) {
       frame = 0;
-      const height = window.innerHeight;
-      const y = window.scrollY;
-      const range = root.scrollHeight - height;
-      progress?.style.setProperty(
-        "--reading-progress",
-        String(range > 0 ? Math.min(1, Math.max(0, y / range)) : 0),
-      );
-      const next = sections.reduce(
-        (index, section, i) =>
-          section.getBoundingClientRect().top <= height * 0.36 ? i : index,
-        0,
-      );
-      if (sectionLabel && next !== active) {
-        active = next;
-        sectionLabel.textContent = labels[next];
-      }
-      if (media.matches) return;
-      if (hero && y < hero.offsetHeight + height) {
-        const value = Math.max(0, Math.min(y / hero.offsetHeight, 1));
-        hero.style.setProperty("--hero-travel", `${value * 80}px`);
-        hero.style.setProperty("--hero-grid-travel", `${value * 98}px`);
-      }
-      if (band) {
-        const rect = band.getBoundingClientRect();
-        const amount = Math.max(
+      const dt = Math.min(0.05, last ? (now - last) / 1000 : 0.016);
+      last = now;
+      const h = innerHeight,
+        y = scrollY;
+      if (dirty) {
+        dirty = false;
+        const range = root.scrollHeight - h;
+        progress?.style.setProperty(
+          "--reading-progress",
+          String(range > 0 ? Math.min(1, Math.max(0, y / range)) : 0),
+        );
+        const next = sections.reduce(
+          (i, section, j) =>
+            section.getBoundingClientRect().top <= h * 0.36 ? j : i,
           0,
-          Math.min(1, (height - rect.top) / (height + rect.height)),
         );
-        band.style.setProperty("--band-travel", `${-amount * 32}%`);
-      }
-      // Move the artwork slightly faster than the card, never the text or controls.
-      for (const visual of document.querySelectorAll<HTMLElement>(
-        ".project-visual",
-      )) {
-        const rect = visual.getBoundingClientRect();
-        if (rect.bottom < -60 || rect.top > height + 60) continue;
-        const offset = Math.min(
-          1,
-          Math.max(
-            -1,
-            (height / 2 - rect.top - rect.height / 2) /
-              ((height + rect.height) / 2),
-          ),
-        );
-        visual.style.setProperty("--art-travel", `${offset * 30}px`);
-      }
-    }
-    function schedule() {
-      if (!frame) frame = requestAnimationFrame(render);
-    }
-    function register() {
-      if (!observer) return;
-      const current = new Set(
-        document.querySelectorAll<HTMLElement>("[data-reveal]"),
-      );
-      for (const el of observed) if (!current.has(el)) observer.unobserve(el);
-      for (const el of current) {
-        if (observed.has(el)) continue;
-        const rect = el.getBoundingClientRect();
-        // Never hide an already-visible anchor target or content above the viewport.
-        if (rect.top > innerHeight * 0.94) {
-          el.dataset.revealState = "pending";
-          observer.observe(el);
-        } else {
-          el.dataset.revealState = "shown";
+        if (label && next !== active) {
+          active = next;
+          label.textContent = labels[next];
+        }
+        heroTarget = hero
+          ? Math.min(1, Math.max(0, y / hero.offsetHeight)) * 130
+          : 0;
+        for (let i = 0; i < visuals.length; i++) {
+          const rect = visuals[i].getBoundingClientRect();
+          targets[i] =
+            Math.max(
+              -1,
+              Math.min(
+                1,
+                (h / 2 - rect.top - rect.height / 2) / ((h + rect.height) / 2),
+              ),
+            ) * 44;
         }
       }
-      observed = current;
+      if (isStill()) {
+        hero?.style.setProperty("--hero-travel", "0px");
+        visuals.forEach((v) => v.style.setProperty("--art-travel", "0px"));
+        return;
+      }
+      const k = 1 - Math.exp(-dt * 5.7);
+      heroCurrent += (heroTarget - heroCurrent) * k;
+      hero?.style.setProperty("--hero-travel", `${heroCurrent.toFixed(2)}px`);
+      let moving = Math.abs(heroTarget - heroCurrent) > 0.08;
+      for (let i = 0; i < visuals.length; i++) {
+        current[i] += (targets[i] - current[i]) * k;
+        visuals[i].style.setProperty(
+          "--art-travel",
+          `${current[i].toFixed(2)}px`,
+        );
+        moving ||= Math.abs(targets[i] - current[i]) > 0.08;
+      }
+      if (moving) frame = requestAnimationFrame(render);
+    }
+    function schedule() {
+      dirty = true;
+      if (!frame) {
+        last = 0;
+        frame = requestAnimationFrame(render);
+      }
+    }
+    function revealTarget() {
+      const target = document.getElementById(location.hash.slice(1));
+      if (target?.matches("[data-reveal]"))
+        target.dataset.revealState = "shown";
       schedule();
     }
     function setup() {
       observer?.disconnect();
-      mutation?.disconnect();
-      observed = new Set();
-      root.classList.remove("motion-ready", "entrance-ready");
-      document
-        .querySelectorAll<HTMLElement>("[data-reveal]")
-        .forEach((el) => delete el.dataset.revealState);
-      if (!media.matches && "IntersectionObserver" in window) {
+      root.classList.remove("motion-ready");
+      const items = document.querySelectorAll<HTMLElement>("[data-reveal]");
+      if (!isStill() && "IntersectionObserver" in window) {
         observer = new IntersectionObserver(
           (entries) => {
             for (const entry of entries)
@@ -115,48 +117,49 @@ export function usePortfolioMotion() {
                 observer?.unobserve(entry.target);
               }
           },
-          { rootMargin: "0px 0px -5% 0px", threshold: 0.04 },
+          { rootMargin: "0px 0px -3% 0px", threshold: 0.035 },
         );
-        register();
+        items.forEach((el) => {
+          if (el.dataset.revealState === "shown") return;
+          if (el.getBoundingClientRect().top > innerHeight * 0.96) {
+            el.dataset.revealState = "pending";
+            observer?.observe(el);
+          } else el.dataset.revealState = "shown";
+        });
         root.classList.add("motion-ready");
-        if (
-          window.scrollY < 30 &&
-          (!location.hash || location.hash === "#home")
-        )
-          root.classList.add("entrance-ready");
-        const grid = document.querySelector(".projects");
-        if (grid) {
-          mutation = new MutationObserver(register);
-          mutation.observe(grid, { childList: true });
-        }
-      }
+      } else items.forEach((el) => (el.dataset.revealState = "shown"));
       schedule();
     }
-    function revealTarget() {
-      const target = document.getElementById(location.hash.slice(1));
-      if (target) {
-        if (target.matches("[data-reveal]"))
-          target.dataset.revealState = "shown";
-      }
-      schedule();
-    }
+    if (
+      !isStill() &&
+      scrollY < 20 &&
+      (!location.hash || location.hash === "#home")
+    )
+      root.classList.add("entrance-ready");
     window.addEventListener("scroll", schedule, { passive: true });
     window.addEventListener("resize", schedule);
     window.addEventListener("hashchange", revealTarget);
     media.addEventListener("change", setup);
     setup();
+    // Direct anchor URLs still work after the React tree mounts.
+    if (!initialHash.current) {
+      initialHash.current = true;
+      if (location.hash) {
+        const target = document.getElementById(location.hash.slice(1));
+        if (target)
+          requestAnimationFrame(() =>
+            target.scrollIntoView({ behavior: "instant" }),
+          );
+      }
+    }
     return () => {
       cancelAnimationFrame(frame);
       observer?.disconnect();
-      mutation?.disconnect();
-      root.classList.remove("motion-ready", "entrance-ready");
-      document
-        .querySelectorAll<HTMLElement>("[data-reveal]")
-        .forEach((el) => delete el.dataset.revealState);
+      root.classList.remove("motion-ready");
       window.removeEventListener("scroll", schedule);
       window.removeEventListener("resize", schedule);
       window.removeEventListener("hashchange", revealTarget);
       media.removeEventListener("change", setup);
     };
-  }, []);
+  }, [paused]);
 }
