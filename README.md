@@ -1,26 +1,32 @@
-# Portfolio
+# On Chetrit
 
-A personal front-end developer portfolio showcasing projects, animation work, and technical skills.
+A software developer portfolio built with React, TypeScript and Vite. GSAP animates the menu, record artwork, project reveals and footer. Reduced motion skips these effects. The menu supports Escape and restores focus when dismissed.
 
-**Live site:** [onchetrit.github.io/portfolio](https://onchetrit.github.io/portfolio/)
+Side A presents the three projects as record sleeves. Select a cover with the arrow controls, keyboard or a swipe. Activate the center cover for a screenshot. [Cover.tsx](src/Cover.tsx) contains the original SVG artwork.
 
-## Tech
+Side B pairs four interests with small interactions. Guitar notes are synthesized in the browser using the Web Audio API only after a string is activated. The snooker and fishing scenes use SVG and CSS. Edit these scenes and the riddle in [src/SideB.tsx](src/SideB.tsx).
 
-React, GSAP, Framer Motion, Fullpage.js, Sass, and Create React App.
+## Development
 
-## Run locally
+Use Node.js 24 and npm.
 
-~~~bash
-npm install
-npm start
-~~~
+```sh
+npm ci
+npm run dev
+```
 
-Open http://localhost:3000.
+Edit the project entries, role and contact details in [src/content.ts](src/content.ts). The introduction is in [src/App.tsx](src/App.tsx). The optimized WebP files in public come from On’s earlier portfolios. Fonts are served locally.
 
-## Available scripts
+## Verification
 
-~~~bash
-npm start
-npm test
+```sh
+npm run lint
 npm run build
-~~~
+npm test
+```
+
+Tests run against the production build using installed Google Chrome locally. GitHub Actions installs Chromium for CI. The suite checks keyboard navigation, responsive layouts, project images and contact links. Use `npm run preview` to inspect the build.
+
+## Hosting
+
+The Vite base is `/portfolio/`, the existing public URL at https://onchetrit.github.io/portfolio/. Build with `npm run build` and publish the contents of `dist/` to the root of the `gh-pages` branch. The source was migrated from `OnChetrit/portfolio-v3`; the earlier site is retained in Git history. The current CV is `public/On-Chetrit-CV.pdf`.
