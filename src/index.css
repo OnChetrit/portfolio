@@ -1869,8 +1869,18 @@ footer[id] {
 }
 .motion-ready
   [data-reveal="heading"][data-reveal-state="pending"]:not(:focus-within) {
-  clip-path: inset(0 0 100%);
   transform: translateY(35px);
+}
+/* Mask the child, not the observed element: clipping the observer target to
+   zero area prevents IntersectionObserver from ever revealing it. */
+.motion-ready [data-reveal="heading"] > h2 {
+  clip-path: inset(0);
+  transition: clip-path 0.85s var(--ease-out);
+}
+.motion-ready
+  [data-reveal="heading"][data-reveal-state="pending"]:not(:focus-within)
+  > h2 {
+  clip-path: inset(0 0 100%);
 }
 .motion-ready [data-reveal="card"] {
   transition-duration: 0.85s;

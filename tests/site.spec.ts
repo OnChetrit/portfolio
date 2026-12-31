@@ -94,6 +94,15 @@ test("motion enabled: entrance, scroll reveal, parallax and opening menu", async
   await expect(dialog).not.toBeVisible();
   await expect(page).toHaveURL(/#work$/);
   await expect(page.locator(".header-location")).toHaveText("02 / WORK");
+  await expect(page.locator(".section-head")).toHaveAttribute(
+    "data-reveal-state",
+    "shown",
+  );
+  await expect(page.locator(".section-head")).toHaveCSS("opacity", "1");
+  await expect(page.locator(".section-head h2")).toHaveCSS(
+    "clip-path",
+    "inset(0px)",
+  );
   await card.scrollIntoViewIfNeeded();
   await expect(card).toHaveAttribute("data-reveal-state", "shown");
   await expect(card).toHaveCSS("opacity", "1");
