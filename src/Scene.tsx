@@ -34,6 +34,9 @@ function Device({ motion, project, reduced, onReady }: SceneProps) {
     onReady(true);
     return () => texture.dispose();
   }, [texture, onReady]);
+  useEffect(() => {
+    if (group.current) group.current.scale.setScalar(reduced ? 1 : 0.88);
+  }, [texture, reduced]);
   const bevel = useMemo(() => {
     const w = 3.8,
       h = 2.35,
@@ -64,6 +67,10 @@ function Device({ motion, project, reduced, onReady }: SceneProps) {
     const t = state.clock.elapsedTime;
     const p = motion.current;
     const damping = 1 - Math.exp(-dt * 6);
+    const scale = reduced
+      ? 1
+      : group.current.scale.x + (1 - group.current.scale.x) * damping;
+    group.current.scale.setScalar(scale);
     const rx = reduced ? 0.02 : -0.1 + p.y * 0.24;
     const ry = reduced ? -0.12 : -0.23 + p.x * 0.38 + p.spin;
     group.current.rotation.x += (rx - group.current.rotation.x) * damping;

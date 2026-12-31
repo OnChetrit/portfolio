@@ -14,6 +14,7 @@ import {
 import { profile, projects, sceneProjects, asset } from "./content";
 import type { Project } from "./content";
 import type { Motion } from "./Scene";
+import { usePortfolioMotion } from "./usePortfolioMotion";
 
 const Scene = lazy(() => import("./Scene"));
 class SceneBoundary extends Component<
@@ -47,36 +48,137 @@ function useReducedMotion() {
 }
 
 function Header() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const timer = useRef<number>(0);
   const [menu, setMenu] = useState(false);
+  const [closing, setClosing] = useState(false);
+  const reduced = useReducedMotion();
+  const links = [
+    { label: "Home", href: "#home", detail: "THE INTRO" },
+    { label: "Work", href: "#work", detail: "06 SELECTED PROJECTS" },
+    {
+      label: "Experience",
+      href: "#experience",
+      detail: "ENGINEERING / PRODUCT",
+    },
+    { label: "Contact", href: "#contact", detail: "LET'S BUILD" },
+  ];
+  useEffect(() => () => window.clearTimeout(timer.current), []);
+  function open() {
+    if (!dialog.current || dialog.current.open) return;
+    setClosing(false);
+    dialog.current.showModal();
+    setMenu(true);
+    document.documentElement.classList.add("menu-active");
+  }
+  function close(href?: string) {
+    if (closing || !dialog.current?.open) return;
+    setClosing(true);
+    function finish() {
+      dialog.current?.close();
+      document.documentElement.classList.remove("menu-active");
+      setMenu(false);
+      setClosing(false);
+      if (href) {
+        if (location.hash === href)
+          document.getElementById(href.slice(1))?.scrollIntoView();
+        else location.hash = href;
+      } else trigger.current?.focus({ preventScroll: true });
+    }
+    if (reduced) finish();
+    else timer.current = window.setTimeout(finish, 300);
+  }
   return (
-    <header className="header">
-      <a className="mark" href="#home" aria-label="On Chetrit home">
-        <span>OC</span>
-        <span className="mark-dot" />{" "}
-      </a>
-      <nav aria-label="Main navigation" className={menu ? "nav open" : "nav"}>
-        <a href="#work" onClick={() => setMenu(false)}>
-          Work <sup>06</sup>
+    <>
+      <header className="header">
+        <a className="mark" href="#home" aria-label="On Chetrit home">
+          <span>OC</span>
+          <span className="mark-dot" />
         </a>
-        <a href="#experience" onClick={() => setMenu(false)}>
-          Experience
-        </a>
-        <a href="#contact" onClick={() => setMenu(false)}>
-          Contact
-        </a>
-      </nav>
-      <a className="cv-link" href={profile.cv} download>
-        Resume <Download size={16} />
-      </a>
-      <button
-        className="menu-button"
-        aria-label={menu ? "Close menu" : "Open menu"}
-        aria-expanded={menu}
-        onClick={() => setMenu(!menu)}
+        <div className="header-location" aria-hidden="true">
+          01 / INTRO
+        </div>
+        <div className="header-actions">
+          <a className="cv-link" href={profile.cv} download>
+            Resume <Download size={16} />
+          </a>
+          <button
+            ref={trigger}
+            className="menu-button"
+            aria-label="Open menu"
+            aria-expanded={menu}
+            aria-controls="site-menu"
+            onClick={open}
+          >
+            <span>MENU</span>
+            <Menu size={22} />
+          </button>
+        </div>
+        <div className="page-progress" aria-hidden="true">
+          <i className="page-progress-fill" />
+        </div>
+      </header>
+      <dialog
+        ref={dialog}
+        id="site-menu"
+        className={"menu-dialog" + (closing ? " is-closing" : "")}
+        aria-labelledby="menu-heading"
+        onCancel={(e) => {
+          e.preventDefault();
+          close();
+        }}
+        onClose={() => {
+          document.documentElement.classList.remove("menu-active");
+          setMenu(false);
+          setClosing(false);
+        }}
       >
-        {menu ? <X /> : <Menu />}
-      </button>
-    </header>
+        <div className="menu-shell">
+          <div className="menu-top">
+            <span className="menu-brand">
+              OC<span>.</span>
+            </span>
+            <span id="menu-heading">NAVIGATION / INDEX</span>
+            <button
+              className="menu-close"
+              aria-label="Close menu"
+              onClick={() => close()}
+              autoFocus
+            >
+              <span>CLOSE</span>
+              <X size={23} />
+            </button>
+          </div>
+          <nav className="menu-nav" aria-label="Main navigation">
+            {links.map((item, i) => (
+              <a
+                key={item.href}
+                href={item.href}
+                style={{ "--menu-delay": `${i * 65 + 120}ms` } as CSSProperties}
+                onClick={(e) => {
+                  e.preventDefault();
+                  close(item.href);
+                }}
+              >
+                <span className="menu-number">/{num(i + 1)}</span>
+                <span className="menu-word">
+                  {item.label}
+                  <ArrowUpRight aria-hidden="true" />
+                </span>
+                <span className="menu-detail">{item.detail}</span>
+              </a>
+            ))}
+          </nav>
+          <div className="menu-bottom">
+            <span>ON CHETRIT / SOFTWARE DEVELOPER</span>
+            <a href={profile.cv} download>
+              DOWNLOAD CV <Download size={16} />
+            </a>
+          </div>
+        </div>
+      </dialog>
+    </>
   );
 }
 
@@ -144,14 +246,18 @@ function Hero() {
   }
   const fallback = (
     <div className="fallback-device" aria-hidden="true">
-      <img src={asset(project.image!)} alt="" />
+      <img
+        key={project.repo}
+        className="project-swap"
+        src={asset(project.image!)}
+        alt=""
+      />
       <i />
       <b />
     </div>
   );
   return (
     <section className="hero" id="home" aria-label="Introduction">
-      <Header />
       <div className="hero-inner">
         <div className="hero-meta">
           <span className="index">01 / INTRO</span>
@@ -166,9 +272,13 @@ function Hero() {
               <span className="signal" /> FRONTEND / FULLSTACK
             </div>
             <h1>
-              <span>ON</span>
-              <span>
-                CHETRIT<span className="period">.</span>
+              <span className="hero-line">
+                <span>ON</span>
+              </span>
+              <span className="hero-line">
+                <span>
+                  CHETRIT<span className="period">.</span>
+                </span>
               </span>
             </h1>
             <div className="hero-desc">
@@ -238,7 +348,16 @@ function Hero() {
                 </SceneBoundary>
               )}
               <span className="stage-note">
-                {reduced ? "SELECT A PROJECT" : "MOVE / DRAG TO EXPLORE"}
+                {reduced ? (
+                  "SELECT A PROJECT"
+                ) : (
+                  <>
+                    <span className="pointer-hint">MOVE / DRAG TO EXPLORE</span>
+                    <span className="touch-hint">
+                      USE THE ARROWS TO EXPLORE
+                    </span>
+                  </>
+                )}
               </span>
             </div>
             <div className="stage-controls">
@@ -246,7 +365,9 @@ function Hero() {
                 <span>
                   {num(selected + 1)} / {num(sceneProjects.length)}
                 </span>
-                <strong>{project.name}</strong>
+                <strong key={project.repo} className="project-name-swap">
+                  {project.name}
+                </strong>
               </div>
               <div className="stage-arrows">
                 <button
@@ -386,12 +507,17 @@ function ProjectGraphic({ project }: { project: Project }) {
 }
 function ProjectCard({ project, index }: { project: Project; index: number }) {
   function move(e: PointerEvent<HTMLDivElement>) {
-    if (e.pointerType === "touch") return;
+    if (
+      e.pointerType === "touch" ||
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    )
+      return;
     const r = e.currentTarget.getBoundingClientRect();
-    e.currentTarget.style.setProperty(
-      "--px",
-      ((e.clientX - r.left) / r.width) * 100 + "%",
-    );
+    const x = (e.clientX - r.left) / r.width;
+    const y = (e.clientY - r.top) / r.height;
+    e.currentTarget.style.setProperty("--card-ry", `${(x - 0.5) * 16}deg`);
+    e.currentTarget.style.setProperty("--card-rx", `${(0.5 - y) * 12}deg`);
+    e.currentTarget.style.setProperty("--px", x * 100 + "%");
     e.currentTarget.style.setProperty(
       "--py",
       ((e.clientY - r.top) / r.height) * 100 + "%",
@@ -400,10 +526,18 @@ function ProjectCard({ project, index }: { project: Project; index: number }) {
   return (
     <article
       className="project"
+      data-reveal="card"
       id={"project-" + project.repo.toLowerCase()}
       style={{ "--accent": project.color } as CSSProperties}
     >
-      <div className="project-visual" onPointerMove={move}>
+      <div
+        className="project-visual"
+        onPointerMove={move}
+        onPointerLeave={(e) => {
+          for (const key of ["--card-ry", "--card-rx", "--px", "--py"])
+            e.currentTarget.style.removeProperty(key);
+        }}
+      >
         <span className="project-number">/{num(index + 1)}</span>
         <span className="project-kind">
           {project.type.toUpperCase()} / {project.label.toUpperCase()}
@@ -458,11 +592,11 @@ function Work() {
   }, []);
   return (
     <section className="work content" id="work">
-      <div className="section-top">
+      <div className="section-top" data-reveal="line">
         <span className="index">02 / SELECTED WORK</span>
         <span>PROJECT INDEX / {num(projects.length)}</span>
       </div>
-      <div className="section-head">
+      <div className="section-head" data-reveal="heading">
         <h2>
           BUILT TO
           <br />
@@ -473,7 +607,7 @@ function Work() {
           interactions to developer tools and everyday products.
         </p>
       </div>
-      <div className="work-toolbar">
+      <div className="work-toolbar" data-reveal="line">
         <span>
           SELECT A PROJECT <ArrowDown size={14} />
         </span>
@@ -507,12 +641,12 @@ function Work() {
 function Experience() {
   return (
     <section className="experience content" id="experience">
-      <div className="section-top">
+      <div className="section-top" data-reveal="line">
         <span className="index">03 / EXPERIENCE</span>
         <span>ENGINEERING / PRODUCT</span>
       </div>
       <div className="experience-inner">
-        <h2>
+        <h2 data-reveal="heading">
           DESIGN
           <br />
           MEETS
@@ -520,11 +654,11 @@ function Experience() {
           <em>LOGIC.</em>
         </h2>
         <div className="career">
-          <p className="experience-intro">
+          <p className="experience-intro" data-reveal="line">
             Frontend engineering with a product mindset. My experience spans
             eCommerce, payments and modern React applications.
           </p>
-          <div className="career-row">
+          <div className="career-row" data-reveal="line">
             <span>2024 — PRESENT</span>
             <div>
               <h3>10bis / Just Eat Takeaway</h3>
@@ -534,7 +668,7 @@ function Experience() {
               </p>
             </div>
           </div>
-          <div className="career-row">
+          <div className="career-row" data-reveal="line">
             <span>2022 — 2024</span>
             <div>
               <h3>Code Oasis</h3>
@@ -555,11 +689,11 @@ function Experience() {
 function Footer() {
   return (
     <footer id="contact" className="content footer">
-      <div className="section-top">
+      <div className="section-top" data-reveal="line">
         <span className="index">04 / CONTACT</span>
         <a href="#home">BACK TO TOP ↑</a>
       </div>
-      <div className="contact-title">
+      <div className="contact-title" data-reveal="heading">
         <h2>
           LET'S
           <br />
@@ -573,7 +707,7 @@ function Footer() {
           <ArrowUpRight />
         </a>
       </div>
-      <div className="contact-links">
+      <div className="contact-links" data-reveal="line">
         <a href={"mailto:" + profile.email}>
           <Mail size={20} />
           {profile.email}
@@ -599,13 +733,25 @@ function Footer() {
   );
 }
 export default function App() {
+  usePortfolioMotion();
   return (
     <>
       <a className="skip" href="#work">
         Skip to projects
       </a>
+      <Header />
       <main>
         <Hero />
+        <div className="motion-band" aria-hidden="true">
+          <div className="motion-band-track">
+            {Array.from({ length: 3 }, (_, i) => (
+              <span key={i}>
+                SELECTED WORK <b>✳</b> ENGINEERED TO MOVE <b>✳</b> REACT /
+                TYPESCRIPT <b>✳</b>{" "}
+              </span>
+            ))}
+          </div>
+        </div>
         <Work />
         <Experience />
       </main>
